@@ -142,7 +142,7 @@ def _find_next_zone(
         right_leg = history[index]
         index -= 1
         candle = right_leg.candle
-        if not candle.low <= line_price <= candle.high:
+        if candle.low > line_price:
             continue
 
         line_price = candle.low
