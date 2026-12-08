@@ -131,15 +131,21 @@ class WeeklyCsvTests(TestCase):
         self.assertIn("leg-out 2026-02-16", output)
         self.assertNotIn("leg-out 2026-01-19", output)
 
-    def test_price_jump_keeps_the_line_and_assessment_anchor_ignores_future_days(self):
-        range_miss = Candle(90, 99, 89, 98)
-        daily, calendar = history([DROP, BASE, RALLY, range_miss])
+    def test_price_jump_skips_higher_candle_reaches_lower_gap_and_ignores_future_days(self):
+        above_line = Candle(120, 125, 118, 124)
+        daily, calendar = history([DROP, BASE, RALLY, above_line])
         daily[session(4, 3)] = Candle(80, 82, 79, 81)
 
         output = render_report(daily, calendar, session(4, 2))
 
         self.assertIn("Week-to-date low 115 | Prior weeks 4 | Valid zones 1", output)
         self.assertIn("leg-out 2026-01-19", output)
+
+        # After a gap up, the lower candle is reached and drops the line to 89.
+        below_line = Candle(90, 99, 89, 98)
+        daily_gap_up, calendar_gap_up = history([DROP, BASE, RALLY, below_line])
+        output_gap_up = render_report(daily_gap_up, calendar_gap_up, session(4))
+        self.assertIn("Week-to-date low 115 | Prior weeks 4 | Valid zones 0", output_gap_up)
 
     def test_unlisted_sunday_changes_anchor_only_when_observed_then_enters_history(self):
         daily, calendar = history([CURRENT])

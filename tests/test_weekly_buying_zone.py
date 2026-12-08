@@ -322,3 +322,31 @@ class WeeklyBuyingZoneTests(TestCase):
 
         self.assertEqual([zone.right_leg for zone in zones], [history[-1]])
         self.assertEqual(zones[0].left_leg, history[2])
+
+    def test_gap_up_reaches_preceding_candle_while_gap_down_skips_higher_candle(self):
+        # Gap up: week 4 gaps up above week 3 (high 108 < line 112), so search
+        # catches week 3 instead of flying over the older DBR in weeks 0..2.
+        below_gap = weekly_dbr(0, 92, 96, leg_out_low=94, leg_out_high=105)
+        pre_gap_rally = weekly(3, 101, 108, 100, 107)
+        gap_up_rally = weekly(4, 113, 125, 112, 123)
+        observation = hourly(5, 120)
+
+        zones = find_weekly_buying_zones(
+            [*below_gap, pre_gap_rally, gap_up_rally],
+            [observation],
+            as_of=observation.ends_at,
+        )
+        self.assertEqual([(zone.lower, zone.upper) for zone in zones], [(92, 96)])
+        self.assertEqual(zones[0].right_leg, below_gap[-1])
+
+        # Gap down: week 3 sits strictly above line 105 (low 115 > 105), so it
+        # is skipped and the line stays at 105 to reach week 2.
+        higher_candle = weekly(3, 116, 124, 115, 122)
+        gap_down_obs = hourly(4, 105)
+        zones_after_drop = find_weekly_buying_zones(
+            [*below_gap, higher_candle],
+            [gap_down_obs],
+            as_of=gap_down_obs.ends_at,
+        )
+        self.assertEqual([(zone.lower, zone.upper) for zone in zones_after_drop], [(92, 96)])
+        self.assertEqual(zones_after_drop[0].right_leg, below_gap[-1])
