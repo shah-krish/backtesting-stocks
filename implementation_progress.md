@@ -6,7 +6,7 @@ The weekly buying-zone detector returns the refined list of zones for one instru
 
 - `Candle` validates OHLC prices and stores them as decimals. Classification compares twice the body with the full range using exact fractions. A body exactly half the range counts as a base at any caller precision.
 - `TimedCandle` normalizes timezone-aware timestamps to Indian Standard Time. The detector uses Monday-based weeks and anchors the search at the current week's lowest observed price through the assessment time. An assessment inside a bar requires finer observations or a partial candle captured by that time.
-- The backward search includes wick touches and exact high or low matches. The marked zone spans the lowest base wick low through the highest base body top. Each result records these boundaries, the initial search price, the pattern, and its source candles.
+- The backward search reaches any candle with `low <= line_price`, covering wick touches, exact high or low matches, and the preceding candle below a gap-up (`high < line_price`), while skipping candles strictly above the line (`low > line_price`). The marked zone spans the lowest base wick low through the highest base body top. Each result records these boundaries, the initial search price, the pattern, and its source candles.
 - For both DBR and RBR, the leg-out close must exceed the highest body top across the complete base run. A close at or below that price fails even when the leg-out wick extends above it.
 - For a rejected pattern, the search uses the lowest wick low across the leg-in, base run, and leg-out as its next line. It resumes on the candle immediately before the rejected pattern's leg-in.
 - `find_weekly_buying_zones` takes one instrument's weekly history, lower-timeframe observations, and assessment timestamp. It returns the valid `BuyingZone` entries in search order, or an empty list when there is no qualifying zone. `find_weekly_buying_zone` returns the first qualifying candidate before overlap refinement, or `None`. Both use the same assessment-time cutoff and qualifying search. [Weekly detector](weekly_buying_zone.py)
@@ -15,7 +15,7 @@ The weekly buying-zone detector returns the refined list of zones for one instru
 
 ## Verification
 
-The detector, CSV runner, and tests use the Python standard library. All 33 tests passed. Run them from the project root with `python -B -m unittest discover -s tests -v`.
+The detector, CSV runner, and tests use the Python standard library. All 34 tests passed. Run them from the project root with `python -B -m unittest discover -s tests -v`.
 
 - The detector tests cover backward search, wick touches, multi-candle bases, rejected patterns, overlap decisions, insufficient history, and assessment-time cutoffs for both public functions. [Detector tests](tests/test_weekly_buying_zone.py)
 - The audit tests cover classification around the 50% threshold, reduced decimal precision, rejected patterns inserted at different search positions, and partial-bar observations. [Audit tests](tests/test_weekly_zone_audit.py)
@@ -34,7 +34,7 @@ These are agreed requirements for the daily CSV runner. Apply them separately to
 
 ### 2. Flag missing data and preserve candle adjacency
 
-Here a **data gap** means an expected trading session is absent from the input. A **price gap** can occur even when every candle is present. Candles from consecutive trading weeks remain consecutive across a price gap. In the existing backward search, if a candle's range misses the line, keep the line at the same price and check the next older candle. A price jump between candles does not itself count as an intersection.
+Here a **data gap** means an expected trading session is absent from the input. A **price gap** can occur even when every candle is present. Candles from consecutive trading weeks remain consecutive across a price gap. In the backward search, a candle strictly above the line (`low > line_price`) is skipped with the line unchanged, whereas a candle strictly below the line (`high < line_price`, after a gap up) counts as reached so lower history is not skipped over.
 
 - Check the **intervening weeks**, including weeks with zero CSV rows. If a historical week between the opening week and the assessment week lacks one or more expected sessions, flag the affected instrument, week, and missing dates. Treat the affected week as a break in the weekly candle sequence. This includes a whole missing trading week and a partially recorded trading week. A scheduled closure by itself is not a data gap.
 - Preserve the location of the break when passing history to the search. Simply dropping the incomplete week and joining the remaining rows would recreate the problem. Use only complete historical weeks for pattern candles. The leg-in, every consecutive base, and the leg-out of any accepted DBR or RBR must all lie on the same side of every flagged break. Never fill missing OHLC from a neighboring candle.

@@ -15,7 +15,7 @@ A body of exactly half the range, a doji, and a valid zero-range candle all coun
 ## Backward search
 
 1. Set the line price to the current week's low observed through the assessment time. Start searching from the most recent earlier weekly candle.
-2. Find the nearest earlier candle for which `low <= line_price <= high`. A line through the body, through a wick, or exactly at either endpoint counts.
+2. Find the nearest earlier candle for which `low <= line_price`. A line through the body, through a wick, exactly at either endpoint, or above a gap-up candle (`high < line_price`) counts; only candles strictly above the line (`low > line_price`) are skipped.
 3. If the candle found is D or B, move the line to its low and continue strictly to its left. If it is R and the immediately preceding candle is decisive, move the line to that R's low and likewise continue strictly to its left.
 4. If the candle found is R and the immediately preceding candle is B, collect the full consecutive run of B candles before that R. The candle immediately before the run must be decisive. The pattern, in chronological order, is R–B–R or D–B–R, where B represents one or more consecutive base candles.
 5. The **leg-in** is the decisive candle immediately before the base run (D or R). The **leg-out** is the rally candle immediately after it (always R). For every DBR or RBR, require the leg-out close to be strictly above the highest body top across all base candles: `leg_out.close > max(max(b.open, b.close) for b in base)`. A close exactly at that level fails, even if the leg-out wick extends above it.
